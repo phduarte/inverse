@@ -1,4 +1,5 @@
 ﻿using Inverse.Domain;
+using Inverse.Extensions;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -178,8 +179,6 @@ public partial class MainForm
     {
         _selectedRelationship.Clear();
 
-        var line = new List<(int X, int Y)>();
-
         var relationBorder = Theme.Relationship.Line.AsPen();
         var canvasText = Theme.Canvas.Text.AsBrush();
 
@@ -200,44 +199,39 @@ public partial class MainForm
                 
                 var target = destTable.Columns.First(x => x.Name.Equals(source.RelatedColumn));
 
+                List<(int X, int Y)> line;
+                var selfReference = table == destTable;
                 var isGoingToRight = source.Right < target.Left;
                 var isGoingToLeft = source.Left > target.Right;
                 var isGoingToDown = source.Bottom < target.Top;
                 var isGoingToUp = source.Top > target.Bottom;
 
-                if (isGoingToRight)
+                if (selfReference || isGoingToRight)
                 {
-                    var midway = source.Right + ((target.Left - source.Right) / 2);
-
-                    line = new List<(int X, int Y)>
-                    {
-                        new(midway, source.Middle),
-                        new(midway, target.Middle),
-                        new(source.Right, source.Middle),
-                        new(midway, source.Middle),
-                        new(midway, target.Middle),
-                        new(target.Left, target.Middle)
-                    };
+                    line = LayoutDefinition.GetRightSideRelationship(source, target);
+                    var (startX, startY) = line[0];
+                    var (endX, endY) = line[^1];
 
                     if (target.IsPrimaryKey)
                     {
                         if (crowsFeetToolStripMenuItem.Checked)
                         {
                             // dest
-                            g.DrawLine(relationBorder, target.Left - DOZE, target.Middle - CINCO, target.Left - DOZE, target.Middle + CINCO);
+                            var markerX = endX + (selfReference ? DOZE : -DOZE);
+                            g.DrawLine(relationBorder, markerX, endY - CINCO, markerX, endY + CINCO);
 
                             // source
                             if (source.IsOneOrNone)
                             {
-                                var circleArea = new Rectangle(source.Right + DOZE + CINCO, source.Middle - CINCO, DEZ, DEZ);
-                                g.DrawLine(relationBorder, source.Right + DOZE, source.Middle - CINCO, source.Right + DOZE, source.Middle + CINCO);
+                                var circleArea = new Rectangle(startX + DOZE + CINCO, startY - CINCO, DEZ, DEZ);
+                                g.DrawLine(relationBorder, startX + DOZE, startY - CINCO, startX + DOZE, startY + CINCO);
                                 g.FillEllipse(Theme.Canvas.Background.AsBrush(), circleArea);
                                 g.DrawEllipse(relationBorder, circleArea);
                             }
                             else
                             {
-                                g.DrawLine(relationBorder, source.Right, source.Middle + SETE, source.Right + DEZ, source.Middle);
-                                g.DrawLine(relationBorder, source.Right, source.Middle - SETE, source.Right + DEZ, source.Middle);
+                                g.DrawLine(relationBorder, startX, startY + SETE, startX + DEZ, startY);
+                                g.DrawLine(relationBorder, startX, startY - SETE, startX + DEZ, startY);
 
                                 //if (source.Required)
                                 //{
@@ -248,15 +242,16 @@ public partial class MainForm
                         else if (numberToolStripMenuItem.Checked)
                         {
                             // one
-                            g.DrawString("1", DefaultFont, canvasText, new PointF(target.Left - VINTE, target.Middle));
+                            g.DrawString("1", DefaultFont, canvasText, new PointF(endX + (selfReference ? DEZ : -VINTE), endY));
 
                             // many
-                            g.DrawString("N", DefaultFont, canvasText, new PointF(source.Right + DEZ, source.Middle));
+                            g.DrawString("N", DefaultFont, canvasText, new PointF(startX + DEZ, startY));
                         }
                     }
                     else
                     {
-                        g.DrawLine(temp, source.Right - 5, source.Middle - 5, source.Right - 5, source.Middle + 5);
+                        var markerX = startX + (selfReference ? CINCO : -CINCO);
+                        g.DrawLine(temp, markerX, startY - CINCO, markerX, startY + CINCO);
                     }
                 }
                 else if (isGoingToLeft)
@@ -429,13 +424,20 @@ public partial class MainForm
                         }
                     }
                 }
+                else
+                {
+                    continue;
+                }
 
+                var hit = false;
                 foreach (var p in line.Chunk(2))
                 {
                     g.DrawLine(relationBorder, p[0].X, p[0].Y, p[1].X, p[1].Y);
+                    hit |= _currentPoint.X.IsBetween(Math.Min(p[0].X, p[1].X), Math.Max(p[0].X, p[1].X))
+                        && _currentPoint.Y.IsBetween(Math.Min(p[0].Y, p[1].Y), Math.Max(p[0].Y, p[1].Y));
                 }
 
-                if (line.Any(p => p.X == _currentPoint.X || p.X <= _currentPoint.Y))
+                if (hit)
                 {
                     _selectedRelationship.AddRange(line);
                 }
