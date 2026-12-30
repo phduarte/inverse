@@ -211,8 +211,14 @@ public partial class MainForm
         return string.Join("|", exportables);
     }
 
+    private void diagramToolStripMenuItem_DropDownOpening(object sender, EventArgs e)
+    {
+        releaseTablesToolStripMenuItem.Enabled = _database.Tables.Intersect(_selectedTables).Count() > 1;
+    }
+
     private void selectAllToolStripMenuItem_Click(object sender, EventArgs e)
     {
+        _selectedTables.Clear();
         foreach (var t in _database.Tables)
         {
             _selectedTables.Add(t);

@@ -482,6 +482,7 @@ partial class MainForm
         diagramToolStripMenuItem.Name = "diagramToolStripMenuItem";
         diagramToolStripMenuItem.Size = new System.Drawing.Size(64, 20);
         diagramToolStripMenuItem.Text = "Diagram";
+        diagramToolStripMenuItem.DropDownOpening += diagramToolStripMenuItem_DropDownOpening;
         // 
         // refreshToolStripMenuItem
         // 
